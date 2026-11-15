@@ -80,13 +80,16 @@ public final class TornadoForward implements ForwardPass, AutoCloseable {
 
         static GemmMode fromProperty(uk.ac.manchester.tornado.api.common.TornadoDevice device) {
             GemmMode m = Options.enumeration("tirex.tornado.gemm", AUTO, GemmMode.class);
-            boolean cuda = device.getTornadoVMBackend() == uk.ac.manchester.tornado.api.enums.TornadoVMBackendType.CUDA;
+            String backend = device.getTornadoVMBackend().name();
+            boolean cuda = backend.equals("CUDA");
+            // the cuBLAS tasks also run on HIP (hipBLAS); CUDA Tile does not
+            boolean blas = cuda || backend.equals("HIP");
             if (m == AUTO) {
-                return cuda ? CUBLAS : TILED;
+                return blas ? CUBLAS : TILED;
             }
-            if ((m.cublas() || m == CUTILE) && !cuda) {
+            if (m.cublas() && !blas || m == CUTILE && !cuda) {
                 throw new IllegalArgumentException("-Dtirex.tornado.gemm=" + m.name().toLowerCase().replace('_', '-')
-                        + " needs a CUDA device; " + device.getTornadoVMBackend() + " is selected");
+                        + " needs a " + (m == CUTILE ? "CUDA" : "CUDA or HIP") + " device; " + device.getTornadoVMBackend() + " is selected");
             }
             return m;
         }

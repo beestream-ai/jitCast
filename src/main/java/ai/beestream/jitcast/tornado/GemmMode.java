@@ -29,10 +29,11 @@ import uk.ac.manchester.tornado.api.runtime.TornadoRuntimeProvider;
  *   <li>{@code HALF}: {@link Kernels#gemmHalf}, FP16 inputs with FP32 accumulation and output, any
  *       backend.
  *   <li>{@code SIMDGROUP}: {@link Kernels#gemmSimdgroup}, FP32 on Apple's matrix units (Metal).
- *   <li>{@code CUBLAS}, {@code CUBLAS_TF32}: cuBLAS SGEMM in FP32 or TF32 (CUDA).
+ *   <li>{@code CUBLAS}, {@code CUBLAS_TF32}: cuBLAS SGEMM in FP32 or TF32 (CUDA), or hipBLAS through the
+ *       same tasks on the HIP backend (AMD GPUs; TF32 only where hipBLAS offers it).
  *   <li>{@code CUBLAS_FP16}: cuBLAS GemmEx with FP16 inputs, FP32 accumulation and output, on tensor
  *       cores (CUDA).
- *   <li>{@code AUTO}: {@code CUBLAS} on a CUDA device; {@code SIMDGROUP} on a Metal device that is
+ *   <li>{@code AUTO}: {@code CUBLAS} on a CUDA or HIP device; {@code SIMDGROUP} on a Metal device that is
  *       also TornadoVM's default device (TornadoVM compiles matrix-unit kernels for its default
  *       backend: run with {@code -Dtornado.metal.priority=100}); {@code BLOCKED} elsewhere.
  * </ul>
@@ -43,14 +44,14 @@ public enum GemmMode {
     /** {@code AUTO} made concrete for a device; a mode the device cannot run fails here, not in the first plan. */
     public GemmMode resolve(TornadoDevice device) {
         TornadoVMBackendType backend = device.getTornadoVMBackend();
-        if (cublas() && backend != TornadoVMBackendType.CUDA || this == SIMDGROUP && backend != TornadoVMBackendType.METAL) {
+        if (cublas() && !blasBackend(backend) || this == SIMDGROUP && backend != TornadoVMBackendType.METAL) {
             throw new IllegalArgumentException("GEMM mode " + name().toLowerCase().replace('_', '-') + " cannot run on the "
                     + backend + " device; see docs/CONFIGURATION.md");
         }
         if (this != AUTO) {
             return this;
         }
-        if (backend == TornadoVMBackendType.CUDA) {
+        if (blasBackend(backend)) {
             return CUBLAS;
         }
         if (device.getTornadoVMBackend() == TornadoVMBackendType.METAL && TornadoRuntimeProvider.getTornadoRuntime()
@@ -60,7 +61,16 @@ public enum GemmMode {
         return BLOCKED;
     }
 
-    /** Whether the GEMMs run in cuBLAS, which needs the CUDA backend. */
+    /**
+     * A backend whose devices run the cuBLAS tasks: CUDA, or HIP through TornadoVM's hipBLAS
+     * providers. By name, so this compiles against a TornadoVM without the HIP backend.
+     */
+    static boolean blasBackend(TornadoVMBackendType backend) {
+        String name = backend.name();
+        return name.equals("CUDA") || name.equals("HIP");
+    }
+
+    /** Whether the GEMMs run in cuBLAS (hipBLAS on HIP), which needs the CUDA or HIP backend. */
     public boolean cublas() {
         return this == CUBLAS || this == CUBLAS_TF32 || this == CUBLAS_FP16;
     }
