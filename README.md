@@ -85,6 +85,7 @@ java @$TORNADOVM_HOME/tornado-argfile -cp target/classes:<your app> -Djitcast.to
 | NVIDIA GPU | OpenCL | validated | validated | not tested | not tested | not tested | not tested |
 | Apple Silicon (tested: M4 Pro) | Metal, OpenCL | validated | validated | validated | validated | not tested | not tested |
 | Intel, AMD GPUs | OpenCL | expected to work | expected to work | expected to work | expected to work | expected to work | expected to work |
+| AMD GPU (tested: RX 9070 XT) | HIP | not tested | validated | validated (small) | not tested | not tested | not tested |
 | Any CPU | plain JVM | FP32 reference | FP32 reference | FP32 reference | FP32 reference | FP32 reference | FP32 reference |
 
 The CPU engines are reference implementations for validation, not fast paths. Prefer CUDA on NVIDIA

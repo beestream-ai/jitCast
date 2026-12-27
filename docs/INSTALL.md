@@ -28,7 +28,7 @@ tornado --devices                               # backends and devices, as <back
 | Linux x86-64, NVIDIA GPU | `8.3.0-jdk22plus-cuda` |
 | Linux x86-64, other OpenCL GPU | `8.3.0-jdk22plus-opencl` |
 | Linux x86-64, every backend in one SDK | `8.3.0-jdk22plus-full` |
-| Linux x86-64, AMD GPU | `8.3.0-jdk22plus-hip` (TornadoVM's HIP backend, new in 8.2.0; not yet tested with jitcast) |
+| Linux x86-64, AMD GPU | `8.3.0-jdk22plus-hip` (TornadoVM's HIP backend, new in 8.2.0; tested with Timestral-5M and chronos-2-small on an RX 9070 XT) |
 | Linux AArch64 (such as NVIDIA Grace), Windows | not on SDKMAN!: see below |
 
 Use the `jdk22plus` SDKs; the `jdk21` ones do not run jitcast. SDKMAN! sets `TORNADOVM_HOME` and
