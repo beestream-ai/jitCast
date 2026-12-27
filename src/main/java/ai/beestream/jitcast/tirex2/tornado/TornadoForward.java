@@ -80,13 +80,16 @@ public final class TornadoForward implements ForwardPass, AutoCloseable {
 
         static GemmMode fromProperty(uk.ac.manchester.tornado.api.common.TornadoDevice device) {
             GemmMode m = Options.enumeration("tirex.tornado.gemm", AUTO, GemmMode.class);
-            boolean cuda = device.getTornadoVMBackend() == uk.ac.manchester.tornado.api.enums.TornadoVMBackendType.CUDA;
+            String backend = device.getTornadoVMBackend().name();
+            boolean cuda = backend.equals("CUDA");
+            // the cuBLAS tasks also run on HIP (hipBLAS); CUDA Tile does not
+            boolean blas = cuda || backend.equals("HIP");
             if (m == AUTO) {
-                return cuda ? CUBLAS : TILED;
+                return blas ? CUBLAS : TILED;
             }
-            if ((m.cublas() || m == CUTILE) && !cuda) {
+            if (m.cublas() && !blas || m == CUTILE && !cuda) {
                 throw new IllegalArgumentException("-Dtirex.tornado.gemm=" + m.name().toLowerCase().replace('_', '-')
-                        + " needs a CUDA device; " + device.getTornadoVMBackend() + " is selected");
+                        + " needs a " + (m == CUTILE ? "CUDA" : "CUDA or HIP") + " device; " + device.getTornadoVMBackend() + " is selected");
             }
             return m;
         }
@@ -108,7 +111,7 @@ public final class TornadoForward implements ForwardPass, AutoCloseable {
 
     /**
      * Capture and replay the plan's task graph as a CUDA graph ({@code -Dtirex.tornado.cudaGraph}). On
-     * by default with the cuBLAS (CUDA-only) GEMM modes, where it cuts the launch overhead with identical
+     * by default with the cuBLAS GEMM modes (CUDA and HIP), where it cuts the launch overhead with identical
      * results; off with the portable tiled GEMMs, which also run on OpenCL and Metal.
      */
     private final boolean cudaGraph = Options.bool("tirex.tornado.cudaGraph", gemmMode.cublas() || gemmMode == GemmMode.CUTILE);
