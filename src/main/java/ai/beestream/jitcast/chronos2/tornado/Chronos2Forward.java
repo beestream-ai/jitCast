@@ -67,7 +67,7 @@ import uk.ac.manchester.tornado.cublas.CuBlas;
  * default) and the tiled kernel the smaller ones. With cuBLAS the task graph is captured and replayed as a CUDA graph
  * ({@code -Dchronos2.tornado.cudaGraph}, on by default with cuBLAS). With {@code cublas-fp16} and
  * 64-wide heads the time attention runs on tensor cores with warp-level {@code mma}
- * ({@code -Dchronos2.tornado.mmaAttention}, on by default there), or with the CUDA Tile API
+ * ({@code -Dchronos2.tornado.mmaAttention}, on by default on CUDA), or with the CUDA Tile API
  * ({@code -Dchronos2.tornado.tileAttention}, off by default) when that is off.
  */
 public final class Chronos2Forward implements ModelForward, AutoCloseable {
@@ -151,7 +151,7 @@ public final class Chronos2Forward implements ModelForward, AutoCloseable {
         // FP16 operands, so only with the FP16 GEMMs, and the Tile API needs CUDA
         boolean fp16Cuda = gemmMode == GemmMode.CUBLAS_FP16;
         this.halfInputs = fp16Cuda || gemmMode == GemmMode.HALF;
-        this.mmaAttention = Options.bool("chronos2.tornado.mmaAttention", fp16Cuda) && fp16Cuda
+        this.mmaAttention = Options.bool("chronos2.tornado.mmaAttention", gemmMode.mmaAttention(device)) && fp16Cuda
                 && config.dKv() == Chronos2Kernels.MMA_HEAD_DIM;
         this.tileAttention = !mmaAttention && Options.bool("chronos2.tornado.tileAttention", false) && fp16Cuda
                 && config.dKv() == Chronos2Kernels.TILE_HEAD_DIM;

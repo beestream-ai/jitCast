@@ -75,6 +75,15 @@ public enum GemmMode {
         return this == CUBLAS || this == CUBLAS_TF32 || this == CUBLAS_FP16;
     }
 
+    /**
+     * Whether the FP16 time attention with warp-level {@code mma} is the default: with
+     * {@code CUBLAS_FP16} on NVIDIA tensor cores. It also runs on HIP, but slower than the FP32 kernel
+     * there (Timestral-5M on a Radeon AI PRO R9700: 13.0 against 0.85 ms per forecast of 32 series).
+     */
+    public boolean mmaAttention(TornadoDevice device) {
+        return this == CUBLAS_FP16 && device.getTornadoVMBackend() == TornadoVMBackendType.CUDA;
+    }
+
     /** Whether the GEMM inputs are rounded below FP32 (FP16 or TF32). */
     public boolean reducedPrecision() {
         return this == HALF || this == CUBLAS_TF32 || this == CUBLAS_FP16;

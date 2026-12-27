@@ -67,7 +67,7 @@ import uk.ac.manchester.tornado.cublas.CuBlas;
  * their work below that) and the tiled kernel the smaller ones. With cuBLAS the task graph is
  * captured and replayed as a CUDA graph ({@code -Dtimestral.tornado.cudaGraph}, on by default with
  * cuBLAS). With {@code cublas-fp16} and 64-wide heads the time attention runs on tensor cores with
- * warp-level {@code mma} ({@code -Dtimestral.tornado.mmaAttention}, on by default there), and the tasks
+ * warp-level {@code mma} ({@code -Dtimestral.tornado.mmaAttention}, on by default on CUDA), and the tasks
  * that write a GEMM's input also write its FP16 copy.
  */
 public final class TimestralForward implements BlockForward, AutoCloseable {
@@ -185,7 +185,7 @@ public final class TimestralForward implements BlockForward, AutoCloseable {
                 Options.bytes("timestral.tornado.planBytes", Math.max(1, Devices.memory() - weightBytes), 1));
         this.cudaGraph = Options.bool("timestral.tornado.cudaGraph", gemmMode.cublas());
         this.halfInputs = gemmMode == GemmMode.CUBLAS_FP16 || gemmMode == GemmMode.HALF;
-        this.mmaAttention = Options.bool("timestral.tornado.mmaAttention", gemmMode == GemmMode.CUBLAS_FP16)
+        this.mmaAttention = Options.bool("timestral.tornado.mmaAttention", gemmMode.mmaAttention(device))
                 && gemmMode == GemmMode.CUBLAS_FP16
                 && config.headDim() == TimestralKernels.MMA_HEAD_DIM;
     }

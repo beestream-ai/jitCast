@@ -111,7 +111,7 @@ public final class TornadoForward implements ForwardPass, AutoCloseable {
 
     /**
      * Capture and replay the plan's task graph as a CUDA graph ({@code -Dtirex.tornado.cudaGraph}). On
-     * by default with the cuBLAS (CUDA-only) GEMM modes, where it cuts the launch overhead with identical
+     * by default with the cuBLAS GEMM modes (CUDA and HIP), where it cuts the launch overhead with identical
      * results; off with the portable tiled GEMMs, which also run on OpenCL and Metal.
      */
     private final boolean cudaGraph = Options.bool("tirex.tornado.cudaGraph", gemmMode.cublas() || gemmMode == GemmMode.CUTILE);

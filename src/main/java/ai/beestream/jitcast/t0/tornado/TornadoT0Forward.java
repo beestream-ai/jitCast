@@ -61,7 +61,7 @@ import uk.ac.manchester.tornado.cublas.CuBlas;
  * <p>With FP16 GEMM inputs the tasks that write a GEMM's input (the norms, the attention, SwiGLU, the
  * residual blocks' ReLU) also write its FP16 copy, so no separate conversion runs before the GEMM. With
  * {@code cublas-fp16} the time attention runs on tensor cores with warp-level {@code mma}
- * ({@link T0Kernels#timeAttentionMma}; {@code -Dt0.tornado.mmaAttention}, on by default there) when the heads
+ * ({@link T0Kernels#timeAttentionMma}; {@code -Dt0.tornado.mmaAttention}, on by default on CUDA) when the heads
  * are {@link T0Kernels#MMA_HEAD_DIM} wide.
  */
 public final class TornadoT0Forward implements T0Forward {
@@ -164,7 +164,7 @@ public final class TornadoT0Forward implements T0Forward {
                 Options.bytes("t0.tornado.planBytes", Math.max(1, Devices.memory() - weightBytes), 1));
         this.cudaGraph = Options.bool("t0.tornado.cudaGraph", gemmMode.cublas());
         this.halfInputs = gemmMode == GemmMode.CUBLAS_FP16 || gemmMode == GemmMode.HALF;
-        this.mmaAttention = Options.bool("t0.tornado.mmaAttention", gemmMode == GemmMode.CUBLAS_FP16)
+        this.mmaAttention = Options.bool("t0.tornado.mmaAttention", gemmMode.mmaAttention(device))
                 && gemmMode == GemmMode.CUBLAS_FP16 && config.headDim() == T0Kernels.MMA_HEAD_DIM;
         this.halfUp = Options.bool("t0.tornado.halfUp", gemmMode == GemmMode.CUBLAS_FP16) && gemmMode == GemmMode.CUBLAS_FP16;
         this.halfQkv = Options.bool("t0.tornado.halfQkv", mmaAttention) && mmaAttention;

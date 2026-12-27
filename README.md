@@ -29,10 +29,10 @@ calibration, test-time augmentation) in Java, the forward pass on the GPU.
 | [**Toto 2.0**](docs/models/TOTO.md) | [Datadog](https://huggingface.co/collections/Datadog/toto-20) | 4M, 22M, 313M, 1B, 2.5B (decoder-only transformer) | 9 quantiles, any horizon | univariate, multivariate, past covariates |
 
 - **Portable.** Every kernel is a TornadoVM `KernelContext` kernel, apart from one optional CUDA
-  Tile GEMM: one code base for CUDA, OpenCL and Metal.
+  Tile GEMM: one code base for CUDA, HIP, OpenCL and Metal.
 - **Uses the vendor libraries where they exist.** On NVIDIA, GEMMs can run on cuBLAS (FP32, TF32 or
-  FP16 tensor cores) and each forward pass replays as a CUDA graph; on Apple GPUs, on the simdgroup
-  matrix units.
+  FP16 tensor cores) and each forward pass replays as a CUDA graph; on AMD, on hipBLAS
+  (FP32 or FP16); on Apple GPUs, on the simdgroup matrix units.
 - **Checked against the references.** Every stage of every model is tested against the reference
   engine's own activations, on every platform in [Where it runs](#where-it-runs) marked validated.
 
@@ -83,6 +83,7 @@ java @$TORNADOVM_HOME/tornado-argfile -cp target/classes:<your app> -Djitcast.to
 |---|---|---|---|---|---|---|---|
 | NVIDIA GPU (tested: A100, A10, RTX 5070 Ti) | CUDA | validated | validated | validated | validated (A100) | validated (A100) | validated (A100) |
 | NVIDIA GPU | OpenCL | validated | validated | not tested | not tested | not tested | not tested |
+| AMD GPU (tested: Radeon AI PRO R9700) | HIP | validated | validated | validated | validated | validated | validated |
 | Apple Silicon (tested: M4 Pro) | Metal, OpenCL | validated | validated | validated | validated | not tested | not tested |
 | Intel, AMD GPUs | OpenCL | expected to work | expected to work | expected to work | expected to work | expected to work | expected to work |
 | Any CPU | plain JVM | FP32 reference | FP32 reference | FP32 reference | FP32 reference | FP32 reference | FP32 reference |
@@ -100,6 +101,7 @@ speed, or fit the engine to a workload.
 | NVIDIA | `-Dtirex.tornado.gemm=cublas-auto` | TiRex-2's fastest mode: FP16 tensor-core GEMMs, FP32 residual stream |
 | NVIDIA | `-Dtimestral.tornado.gemm=cublas-fp16`, `-Dchronos2.tornado.gemm=cublas-fp16`, `-Dtimesfm.tornado.gemm=cublas-fp16`, `-Dt0.tornado.gemm=cublas-fp16`, `-Dtoto.tornado.gemm=cublas-fp16` | FP16 tensor-core GEMMs; forecasts move slightly off the FP32 reference |
 | NVIDIA, no vendor libraries | `-Dtirex.tornado.gemm=cutile` | TornadoVM's own FP16 GEMM on tensor cores (CUDA Toolkit 13.3+) |
+| AMD | `-D<model>.tornado.gemm=cublas-fp16` | FP16 GEMMs on hipBLAS, the fastest mode of TiRex-2, Timestral, Chronos-2 and Toto 2.0; forecasts move slightly off the FP32 reference |
 | Apple Silicon | `-Dtirex.tornado.gemm=half` | TiRex-2's FP16 GEMM, faster than the FP32 default |
 | Apple Silicon, SDK with Metal and OpenCL | `-Dtornado.metal.priority=100` | Makes Metal the default backend, which enables the simdgroup GEMMs of Timestral, Chronos-2, TimesFM, t0 and Toto 2.0 |
 | Any GPU | `-Dtornado.device.memory=<most of the GPU>` (e.g. `20GB`) | TornadoVM caps device memory at 4 GB by default; a larger cap keeps more compiled plans and allows bigger batches |

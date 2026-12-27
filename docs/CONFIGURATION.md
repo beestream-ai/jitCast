@@ -18,6 +18,8 @@ The defaults are accurate to FP32 on every platform. Start from them and add fla
 | **NVIDIA, CUDA** (default: cuBLAS FP32 with CUDA graphs) | fastest: `-Dtirex.tornado.gemm=cublas-auto` | fastest: `-Dtimestral.tornado.gemm=cublas-fp16` | fastest: `-Dchronos2.tornado.gemm=cublas-fp16` | fastest: `-Dtimesfm.tornado.gemm=cublas-fp16` | fastest: `-Dt0.tornado.gemm=cublas-fp16` | fastest: `-Dtoto.tornado.gemm=cublas-fp16` |
 | NVIDIA, closest to FP32 | `-Dtirex.tornado.slstmR=fp32` | defaults | defaults | defaults | defaults | defaults |
 | NVIDIA, no vendor libraries | `-Dtirex.tornado.gemm=cutile` (toolkit 13.3+) or `half` | `-Dtimestral.tornado.gemm=half` | `-Dchronos2.tornado.gemm=half` | `-Dtimesfm.tornado.gemm=half` | `-Dt0.tornado.gemm=half` | `-Dtoto.tornado.gemm=half` |
+| **AMD, HIP** (default: hipBLAS FP32) | fastest: `-Dtirex.tornado.gemm=cublas-fp16` | fastest: `-Dtimestral.tornado.gemm=cublas-fp16` | fastest: `-Dchronos2.tornado.gemm=cublas-fp16` | FP16: `-Dtimesfm.tornado.gemm=cublas-fp16` | FP16: `-Dt0.tornado.gemm=cublas-fp16` | fastest: `-Dtoto.tornado.gemm=cublas-fp16` |
+| AMD, no vendor libraries | `-Dtirex.tornado.gemm=half` (`tiled` for FP32) | `-Dtimestral.tornado.gemm=blocked` | `-Dchronos2.tornado.gemm=blocked` | `-Dtimesfm.tornado.gemm=blocked` | `-Dt0.tornado.gemm=blocked` | `-Dtoto.tornado.gemm=blocked` |
 | **Apple Silicon, Metal** | `-Dtirex.tornado.gemm=half` | defaults (simdgroup GEMMs) | defaults (simdgroup GEMMs) | defaults (simdgroup GEMMs) | defaults (simdgroup GEMMs) | defaults (simdgroup GEMMs) |
 | Apple Silicon, SDK with Metal and OpenCL | as above, plus `-Dtornado.metal.priority=100` | `-Dtornado.metal.priority=100` | `-Dtornado.metal.priority=100` | `-Dtornado.metal.priority=100` | `-Dtornado.metal.priority=100` | `-Dtornado.metal.priority=100` |
 | Other OpenCL GPUs | `-Dtirex.tornado.gemm=half` (`tiled` for FP32) | defaults | defaults | defaults | defaults | defaults |
@@ -62,18 +64,23 @@ fails is dropped; if others were cached, they are evicted and the plan is retrie
 
 | API | Used for | Enable with | Needs |
 |---|---|---|---|
-| cuBLAS SGEMM | FP32 / TF32 GEMMs | `<model>.tornado.gemm=cublas`, `cublas-tf32` | CUDA backend |
-| cuBLAS GemmEx | FP16 tensor-core GEMMs | `cublas-fp16` (all), `cublas-auto` (TiRex-2) | CUDA backend |
+| cuBLAS SGEMM | FP32 / TF32 GEMMs | `<model>.tornado.gemm=cublas`, `cublas-tf32` | CUDA backend; HIP backend for `cublas`, on hipBLAS |
+| cuBLAS GemmEx | FP16 tensor-core GEMMs | `cublas-fp16` (all), `cublas-auto` (TiRex-2) | CUDA backend, or HIP backend on hipBLAS |
 | cuBLASLt | FP16 GEMMs | `-Dtirex.tornado.fp16Kernel=lt-h16` | CUDA backend |
 | CUDA Tile | FP16 GEMM on tensor cores, written in TornadoVM | `-Dtirex.tornado.gemm=cutile` | CUDA Toolkit 13.3+ (`tileiras`), compute capability 8.0+, driver R580+ |
-| CUDA graphs | replaying a plan | `<model>.tornado.cudaGraph` (on with cuBLAS) | CUDA backend |
+| CUDA graphs | replaying a plan | `<model>.tornado.cudaGraph` (on with cuBLAS) | CUDA or HIP backend |
 | Apple simdgroup matrices | FP32 GEMMs | `<model>.tornado.gemm=simdgroup` (Timestral, Chronos-2) | Metal as TornadoVM's default backend |
+
+On AMD GPUs, TornadoVM's HIP backend runs the cuBLAS tasks on hipBLAS, so the `cublas` modes keep their
+names there. They need ROCm's hipBLAS. The FP16 time attention with `mma` of Timestral, Chronos-2 and t0
+(`<model>.tornado.mmaAttention`) is on by default with `cublas-fp16` on CUDA only: on AMD GPUs the FP32
+attention kernel is faster.
 
 ## TiRex-2
 
 | Property | Values (default first) | Effect |
 |---|---|---|
-| `tirex.tornado.gemm` | `auto`, `tiled`, `half`, `cublas`, `cublas-tf32`, `cublas-fp16`, `cublas-auto`, `cutile` | GEMM mode (below). `auto`: `cublas` on CUDA, `tiled` elsewhere |
+| `tirex.tornado.gemm` | `auto`, `tiled`, `half`, `cublas`, `cublas-tf32`, `cublas-fp16`, `cublas-auto`, `cutile` | GEMM mode (below). `auto`: `cublas` on CUDA and HIP, `tiled` elsewhere |
 | `tirex.tornado.fp16MinTokens` | `0` | `cublas-auto`: GEMMs with at least this many rows use FP16, smaller ones FP32. 0 is FP16 everywhere |
 | `tirex.tornado.fp16Kernel` | `gemmex-mixed`, `gemmex-h16`, `lt-h16` | cuBLAS call for FP16 GEMMs: GemmEx FP16→FP32, GemmEx all-FP16, or cuBLASLt all-FP16 |
 | `tirex.tornado.slstmR` | `auto`, `fp16-reg`, `fp16`, `fp32` | sLSTM recurrent weights: FP16 partly held in registers, FP16 streamed, or FP32 streamed. `auto` picks `fp16-reg` where it fits (see below). State is FP32 in all |
@@ -99,9 +106,9 @@ pipeline, and `TornadoForward(config, weights, maxCachedPlans)` sets the plan co
 |---|---|---|---|
 | `tiled` | `Kernels.gemm` | FP32 | all |
 | `half` | `Kernels.gemmHalf` | FP16 in, FP32 accumulation | all |
-| `cublas`, `cublas-tf32` | cuBLAS SGEMM | FP32, TF32 | CUDA |
-| `cublas-fp16` | cuBLAS GemmEx | FP16 in, FP32 accumulation | CUDA |
-| `cublas-auto` | GemmEx from `fp16MinTokens` rows, SGEMM below | mixed | CUDA |
+| `cublas`, `cublas-tf32` | cuBLAS SGEMM | FP32, TF32 | CUDA; HIP (hipBLAS) for `cublas` |
+| `cublas-fp16` | cuBLAS GemmEx | FP16 in, FP32 accumulation | CUDA, HIP (hipBLAS) |
+| `cublas-auto` | GemmEx from `fp16MinTokens` rows, SGEMM below | mixed | CUDA, HIP (hipBLAS) |
 | `cutile` | `Kernels.gemmHalfTile` (CUDA Tile) | FP16 in, FP32 accumulation | CUDA, toolkit 13.3+ |
 
 ### Kernel choices by device
@@ -119,7 +126,7 @@ CUDA). The fused sLSTM norm kernel needs 512 threads and is skipped on smaller d
 
 | Property | Values (default first) | Effect |
 |---|---|---|
-| `timestral.tornado.gemm` | `auto`, `simdgroup`, `blocked`, `tiled`, `half`, `cublas`, `cublas-tf32`, `cublas-fp16` | `auto`: `cublas` on CUDA, `simdgroup` when Metal is the default backend, `blocked` elsewhere. `blocked`: register-blocked FP32 from `blockedMinRows` rows, tiled below |
+| `timestral.tornado.gemm` | `auto`, `simdgroup`, `blocked`, `tiled`, `half`, `cublas`, `cublas-tf32`, `cublas-fp16` | `auto`: `cublas` on CUDA and HIP, `simdgroup` when Metal is the default backend, `blocked` elsewhere. `blocked`: register-blocked FP32 from `blockedMinRows` rows, tiled below |
 | `timestral.tornado.blockedMinRows` | `128` | Fewest GEMM rows for the register-blocked kernel |
 | `timestral.tornado.wideMinRows` | `1024` | Fewest GEMM rows for its 64 × 128 tiles |
 | `timestral.tornado.simdgroupWideMinRows` | `64` | Fewest GEMM rows for the 64 × 64 simdgroup kernel (32 × 32 below) |
